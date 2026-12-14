@@ -1,0 +1,40 @@
+@layer components {
+  .root {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    cursor: default;
+    touch-action: pan-y;
+    user-select: none;
+  }
+
+  .text {
+    display: grid;
+    gap: 0.02em;
+
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 11.5cqi;
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+  }
+
+  .line {
+    display: block;
+    white-space: pre;
+  }
+
+  .char {
+    --p: 0.25;
+    --a: 0;
+
+    display: inline-block;
+    font-weight: 300;
+    color: color-mix(
+      in srgb,
+      var(--color-accent) calc(var(--a) * 100%),
+      color-mix(in srgb, var(--color-text-primary) calc(var(--p) * 100%), var(--color-text-muted))
+    );
+  }
+}

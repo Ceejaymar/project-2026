@@ -1,0 +1,89 @@
+@layer components {
+  .page {
+    width: min(100% - (var(--container-padding) * 2), var(--container-page));
+    margin-inline: auto;
+    padding-block: var(--space-8) var(--space-9);
+  }
+
+  .page:focus {
+    outline: none;
+  }
+
+  .header {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 54rem;
+    margin-bottom: var(--space-7);
+  }
+
+  .kicker {
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    line-height: var(--leading-label);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
+
+  .title {
+    color: var(--color-text-primary);
+    font-size: var(--text-hero);
+    line-height: var(--leading-hero);
+    letter-spacing: var(--tracking-title);
+  }
+
+  .lead {
+    max-width: 42rem;
+    color: var(--color-text-secondary);
+    font-size: clamp(1rem, 2vw, 1.25rem);
+    line-height: var(--leading-body);
+  }
+
+  .index {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    margin: var(--space-3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .index a,
+  .index a:visited {
+    display: grid;
+    place-items: center;
+    min-width: 2.5rem;
+    min-height: 2.25rem;
+
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xs);
+    color: var(--color-text-muted);
+
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    text-decoration: none;
+
+    transition:
+      color var(--duration-fast) var(--ease-out),
+      border-color var(--duration-fast) var(--ease-out);
+  }
+
+  .index a:hover,
+  .index a:focus-visible {
+    border-color: var(--color-accent);
+    color: var(--color-text-primary);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-5);
+  }
+
+  @media (min-width: 60rem) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
