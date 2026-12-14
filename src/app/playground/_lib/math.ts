@@ -13,11 +13,6 @@ export function damp(current: number, target: number, lambda: number, dt: number
   return lerp(current, target, 1 - Math.exp(-lambda * dt));
 }
 
-/** Wrap an angle into (-PI, PI]. */
-export function wrapAngle(angle: number) {
-  return Math.atan2(Math.sin(angle), Math.cos(angle));
-}
-
 /** Small deterministic PRNG so layouts are stable between renders. */
 export function mulberry32(seed: number) {
   let a = seed >>> 0;
