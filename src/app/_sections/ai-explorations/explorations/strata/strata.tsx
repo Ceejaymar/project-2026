@@ -1,15 +1,16 @@
 'use client';
 
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react';
-import { type DialConfig, useDialKit } from 'dialkit';
+import type { DialConfig } from 'dialkit';
+import dynamic from 'next/dynamic';
 import { useCallback, useRef } from 'react';
 import { flatten, mixColor, type RGB, rgba } from '../_lib/theme-colors';
-import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
+import { type Tune, useTuning, useTuningActive } from '../_lib/tuning';
 import { type Env2D, type Sketch2D, useSketch } from '../_lib/use-sketch';
 import styles from './strata.module.css';
 
 /** Tuning dials. The defaults here are the production values. */
-const DIALS = {
+export const DIALS = {
   pour: {
     rate: [26, 2, 120, 1],
     spread: [7, 1, 30, 1],
@@ -29,6 +30,9 @@ const DIALS = {
     ringSize: [10, 0, 40, 1],
   },
 } satisfies DialConfig;
+
+/** The panel and DialKit itself load only when someone opens this tile's controls. */
+const StrataDials = dynamic(() => import('./strata-dials'), { ssr: false });
 
 /**
  * Layer recipe, bottom to top. Numbers are tones: 1 is the primary text colour, 0 the muted
@@ -254,12 +258,6 @@ function createStrata(env: Env2D, tune: Tune<typeof DIALS>): StrataSketch {
       }
     },
   };
-}
-
-function StrataDials({ tune }: { tune: Tune<typeof DIALS> }) {
-  const values = useDialKit('Strata', DIALS, { id: 'strata' });
-  useDialSync(tune, values);
-  return null;
 }
 
 export default function Strata() {

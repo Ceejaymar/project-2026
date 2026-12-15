@@ -122,7 +122,11 @@
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    color: var(--color-gold-accent);
+    /* Pure gold is 1.8:1 on the light canvas; deepen it there only, to about 5:1. */
+    color: light-dark(
+      color-mix(in srgb, var(--color-gold-accent) 50%, var(--color-text-primary)),
+      var(--color-gold-accent)
+    );
     font-weight: 600;
     white-space: nowrap;
     vertical-align: middle;

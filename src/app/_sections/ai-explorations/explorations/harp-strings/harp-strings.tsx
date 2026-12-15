@@ -1,15 +1,16 @@
 'use client';
 
-import { type DialConfig, useDialKit } from 'dialkit';
+import type { DialConfig } from 'dialkit';
+import dynamic from 'next/dynamic';
 import { useCallback } from 'react';
 import { clamp } from '../_lib/math';
 import { rgba } from '../_lib/theme-colors';
-import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
+import { type Tune, useTuning, useTuningActive } from '../_lib/tuning';
 import { type Env2D, type Sketch2D, useSketch } from '../_lib/use-sketch';
 import styles from './harp-strings.module.css';
 
 /** Tuning dials. The defaults here are the production values. */
-const DIALS = {
+export const DIALS = {
   strings: {
     count: [13, 4, 32, 1],
     span: [0.76, 0.3, 0.95, 0.01],
@@ -25,6 +26,9 @@ const DIALS = {
     glowFade: [2.2, 0.3, 8, 0.1],
   },
 } satisfies DialConfig;
+
+/** The panel and DialKit itself load only when someone opens this tile's controls. */
+const HarpStringsDials = dynamic(() => import('./harp-strings-dials'), { ssr: false });
 
 const POINTS = 56;
 const STEP = 1 / 600;
@@ -171,12 +175,6 @@ function createHarpStrings(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
       }
     },
   };
-}
-
-function HarpStringsDials({ tune }: { tune: Tune<typeof DIALS> }) {
-  const values = useDialKit('Harp', DIALS, { id: 'harp-strings' });
-  useDialSync(tune, values);
-  return null;
 }
 
 export default function HarpStrings() {

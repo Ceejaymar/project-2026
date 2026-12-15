@@ -1,14 +1,15 @@
 'use client';
 
-import { type DialConfig, useDialKit } from 'dialkit';
+import type { DialConfig } from 'dialkit';
+import dynamic from 'next/dynamic';
 import { useCallback } from 'react';
 import { rgba } from '../_lib/theme-colors';
-import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
+import { type Tune, useTuning, useTuningActive } from '../_lib/tuning';
 import { type Env2D, type Sketch2D, useSketch } from '../_lib/use-sketch';
 import styles from './ripple-grid.module.css';
 
 /** Tuning dials. The defaults here are the production values. */
-const DIALS = {
+export const DIALS = {
   grid: {
     gap: [18, 10, 40, 1],
     dotSize: [1.5, 0.5, 5, 0.1],
@@ -28,6 +29,9 @@ const DIALS = {
     damping: [11, 1, 40, 0.5],
   },
 } satisfies DialConfig;
+
+/** The panel and DialKit itself load only when someone opens this tile's controls. */
+const RippleGridDials = dynamic(() => import('./ripple-grid-dials'), { ssr: false });
 
 type Wave = { x: number; y: number; age: number };
 
@@ -166,12 +170,6 @@ function createRippleGrid(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
       ctx.globalAlpha = 1;
     },
   };
-}
-
-function RippleGridDials({ tune }: { tune: Tune<typeof DIALS> }) {
-  const values = useDialKit('Ripple Grid', DIALS, { id: 'ripple-grid' });
-  useDialSync(tune, values);
-  return null;
 }
 
 export default function RippleGrid() {

@@ -1,15 +1,16 @@
 'use client';
 
-import { type DialConfig, useDialKit } from 'dialkit';
+import type { DialConfig } from 'dialkit';
+import dynamic from 'next/dynamic';
 import { useCallback } from 'react';
 import { clamp } from '../_lib/math';
 import { type RGB, rgba } from '../_lib/theme-colors';
-import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
+import { type Tune, useTuning, useTuningActive } from '../_lib/tuning';
 import { type SketchEnv, useGLSketch } from '../_lib/use-sketch';
 import styles from './liquid-lens.module.css';
 
 /** Tuning dials. The defaults here are the production values. */
-const DIALS = {
+export const DIALS = {
   motion: {
     driftSpeed: [0.75, 0, 3, 0.05],
     driftRange: [0.75, 0, 1.6, 0.05],
@@ -38,6 +39,9 @@ const DIALS = {
     smallPrint: [1.16, 0.6, 2, 0.01],
   },
 } satisfies DialConfig;
+
+/** The panel and DialKit itself load only when someone opens this tile's controls. */
+const LiquidLensDials = dynamic(() => import('./liquid-lens-dials'), { ssr: false });
 
 /** The words painted under the lens. The DOM repeats them for screen readers. */
 const HEADLINE = 'refract';
@@ -369,12 +373,6 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>, tune: Tune<typ
       if (fs) gl.deleteShader(fs);
     },
   };
-}
-
-function LiquidLensDials({ tune }: { tune: Tune<typeof DIALS> }) {
-  const values = useDialKit('Liquid Lens', DIALS, { id: 'liquid-lens' });
-  useDialSync(tune, values);
-  return null;
 }
 
 export default function LiquidLens() {

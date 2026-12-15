@@ -1,15 +1,16 @@
 'use client';
 
-import { type DialConfig, useDialKit } from 'dialkit';
+import type { DialConfig } from 'dialkit';
+import dynamic from 'next/dynamic';
 import { useCallback, useId } from 'react';
 import { clamp, damp } from '../_lib/math';
 import { rgba } from '../_lib/theme-colors';
-import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
+import { type Tune, useTuning, useTuningActive } from '../_lib/tuning';
 import { type Env2D, type Sketch2D, useSketch } from '../_lib/use-sketch';
 import styles from './embers.module.css';
 
 /** Tuning dials. The defaults here are the production values. */
-const DIALS = {
+export const DIALS = {
   fire: {
     width: [0.42, 0.1, 0.9, 0.01],
     height: [1, 0.4, 2.5, 0.05],
@@ -32,6 +33,9 @@ const DIALS = {
     rate: [0.25, 0, 1, 0.01],
   },
 } satisfies DialConfig;
+
+/** The panel and DialKit itself load only when someone opens this tile's controls. */
+const EmbersDials = dynamic(() => import('./embers-dials'), { ssr: false });
 
 const RAMP = " .'`:-~=+*x%#@";
 
@@ -190,12 +194,6 @@ function createEmbers(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
       ctx.globalAlpha = 1;
     },
   };
-}
-
-function EmbersDials({ tune }: { tune: Tune<typeof DIALS> }) {
-  const values = useDialKit('Embers', DIALS, { id: 'embers' });
-  useDialSync(tune, values);
-  return null;
 }
 
 export default function Embers() {
