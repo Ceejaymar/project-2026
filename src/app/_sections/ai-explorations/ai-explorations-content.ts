@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 
 import Embers from './explorations/embers/embers';
-import HarpStrings from './explorations/harp-strings/harp-strings';
+// import HarpStrings from './explorations/harp-strings/harp-strings';
 import LiquidLens from './explorations/liquid-lens/liquid-lens';
 import RippleGrid from './explorations/ripple-grid/ripple-grid';
 import Strata from './explorations/strata/strata';
