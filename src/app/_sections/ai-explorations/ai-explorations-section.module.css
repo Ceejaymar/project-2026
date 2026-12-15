@@ -1,0 +1,151 @@
+@layer components {
+  .section {
+    padding-block: var(--section-padding-block);
+  }
+
+  .container {
+    width: min(100% - 2.5rem, 80rem);
+    margin-inline: auto;
+  }
+
+  .header {
+    display: grid;
+    gap: var(--space-3);
+    margin-bottom: var(--space-6);
+  }
+
+  .title {
+    margin: 0;
+    font-size: var(--text-title);
+    line-height: var(--leading-title);
+    letter-spacing: var(--tracking-title);
+  }
+
+  .description {
+    max-width: 44rem;
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+  }
+
+  /* Grid */
+
+  .gridContainer {
+    container-type: inline-size;
+  }
+
+  .grid {
+    --grid-gap: 1rem;
+
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    /* Each row is exactly one square tile tall. */
+    grid-auto-rows: calc((100cqw - 2 * var(--grid-gap)) / 3);
+
+    gap: var(--grid-gap);
+  }
+
+  .tile {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    isolation: isolate;
+
+    border: 1px solid var(--color-border);
+    border-radius: 1rem;
+
+    background: var(--color-border);
+  }
+
+  .tile[data-size="wide"] {
+    grid-column: span 2;
+  }
+
+  .tile[data-size="tall"] {
+    grid-row: span 2;
+  }
+
+  /* Experiment canvas */
+
+  .visual {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .placeholder {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    font-size: 0.875rem;
+    opacity: 0.5;
+  }
+
+  /* Experiment information */
+
+  .meta {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1;
+
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+
+    padding: 1.25rem;
+
+    color: white;
+    background: linear-gradient(to top, rgb(0 0 0 / 65%), transparent);
+
+    pointer-events: none;
+  }
+
+  .experimentTitle {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .experimentDescription {
+    margin: 0;
+    font-size: 0.875rem;
+    opacity: 0.85;
+  }
+
+  /* Tablet */
+
+  @media (max-width: 900px) {
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-auto-rows: calc((100cqw - var(--grid-gap)) / 2);
+    }
+  }
+
+  /* Mobile */
+
+  @media (max-width: 640px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-auto-rows: auto;
+    }
+
+    .tile {
+      aspect-ratio: 1;
+    }
+
+    .tile[data-size="wide"] {
+      grid-column: auto;
+      aspect-ratio: 3 / 2;
+    }
+
+    .tile[data-size="tall"] {
+      grid-row: auto;
+      aspect-ratio: 4 / 5;
+    }
+  }
+}

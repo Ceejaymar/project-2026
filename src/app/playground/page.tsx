@@ -3,11 +3,13 @@ import type { ComponentType } from 'react';
 
 import ExperimentCard, { formatNumber } from './_components/experiment-card';
 import Cloth from './_experiments/cloth/cloth';
+import Embers from './_experiments/embers/embers';
 import ExplodedStack from './_experiments/exploded-stack/exploded-stack';
 import HalftoneLight from './_experiments/halftone-light/halftone-light';
 import HarpStrings from './_experiments/harp-strings/harp-strings';
 import LiquidLens from './_experiments/liquid-lens/liquid-lens';
 import ParticleWords from './_experiments/particle-words/particle-words';
+import Ridgelines from './_experiments/ridgelines/ridgelines';
 import RippleGrid from './_experiments/ripple-grid/ripple-grid';
 import Shatter from './_experiments/shatter/shatter';
 import Strata from './_experiments/strata/strata';
@@ -17,7 +19,7 @@ import styles from './playground.module.css';
 
 export const metadata: Metadata = {
   title: 'Playground | Carlos',
-  description: 'Eleven small interactive experiments in motion, physics and type.',
+  description: 'Thirteen small interactive experiments in motion, physics and type.',
 };
 
 type Experiment = {
@@ -107,6 +109,20 @@ const EXPERIMENTS: Experiment[] = [
     tags: ['hover', 'click'],
     Component: Shatter,
   },
+  {
+    slug: 'ridgelines',
+    title: 'Ridgelines',
+    hint: 'A peak rises under the cursor. Click to send a tremor through the land.',
+    tags: ['hover', 'click'],
+    Component: Ridgelines,
+  },
+  {
+    slug: 'embers',
+    title: 'Embers',
+    hint: 'The cursor is a breeze. Press to stoke the fire and drop embers.',
+    tags: ['hover', 'press'],
+    Component: Embers,
+  },
 ];
 
 export default function PlaygroundPage() {
@@ -114,7 +130,7 @@ export default function PlaygroundPage() {
     <main id="main-content" tabIndex={-1} className={styles.page}>
       <header className={styles.header}>
         <p className={styles.kicker}>Playground</p>
-        <h1 className={styles.title}>Eleven small things to touch.</h1>
+        <h1 className={styles.title}>Thirteen small things to touch.</h1>
         <p className={styles.lead}>
           Experiments in motion, physics and type. Most respond to hover, some want a click or a
           long press. Each one only animates while it is on screen.
