@@ -20,10 +20,15 @@ const DIALS = {
     size: [0.22, 0.08, 0.35, 0.005],
     zoom: [3, 1, 4, 0.01],
     edgeBend: [0.45, 0, 1.5, 0.01],
-    dispersion: [0.07, 0, 0.3, 0.005],
+  },
+  aberration: {
+    amount: [2.42, 0, 4, 0.01],
+    edgeFocus: [3.1, 1, 8, 0.1],
+    rgbSplit: [1, 0, 1, 0.01],
+    accentTint: [0.06, 0, 0.3, 0.005],
   },
   deform: {
-    stretch: [0.4, 0, 1, 0.01],
+    stretch: [0.1, 0, 1, 0.01],
     stretchSensitivity: [1, 0.2, 4, 0.05],
     wobble: [1, 0, 5, 0.05],
     wobbleSpeed: [1, 0, 4, 0.05],
@@ -59,6 +64,9 @@ uniform float uStretchK;
 uniform float uWobble;
 uniform float uEdge;
 uniform float uSpread;
+uniform float uCaAmount;
+uniform float uCaFocus;
+uniform float uCaMix;
 
 out vec4 outColor;
 
@@ -106,8 +114,18 @@ void main() {
   vec2 offset = p * k;
   vec3 col = sampleAt(uCenter + offset);
 
-  // Dispersion, but tinted with the theme accents instead of a rainbow.
-  float spread = pow(n, 3.0) * uSpread;
+  // Chromatic aberration: red bends a little less than blue, strongest toward the rim.
+  float edgeWeight = pow(n, uCaFocus);
+  float ca = edgeWeight * uCaAmount * 0.06;
+  vec3 split = vec3(
+    sampleAt(uCenter + offset * (1.0 + ca)).r,
+    col.g,
+    sampleAt(uCenter + offset * (1.0 - ca)).b
+  );
+  col = mix(col, split, uCaMix);
+
+  // Dispersion tinted with the theme accents, layered on top of the split.
+  float spread = edgeWeight * uSpread;
   float l0 = luma(col);
   float la = luma(sampleAt(uCenter + offset * (1.0 + spread)));
   float lg = luma(sampleAt(uCenter + offset * (1.0 - spread)));
@@ -147,6 +165,9 @@ const UNIFORMS = [
   'uWobble',
   'uEdge',
   'uSpread',
+  'uCaAmount',
+  'uCaFocus',
+  'uCaMix',
 ] as const;
 
 type UniformName = (typeof UNIFORMS)[number];
@@ -275,7 +296,7 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>, tune: Tune<typ
     restyle: paintSource,
     frame() {
       const { width: w, height: h, dpr, dt, pointer, colors, reducedMotion } = env;
-      const { motion, lens: dial, deform, type } = tune.current;
+      const { motion, lens: dial, deform, type, aberration } = tune.current;
       if (type.headline !== painted.headline || type.smallPrint !== painted.smallPrint) {
         paintSource();
       }
@@ -327,7 +348,10 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>, tune: Tune<typ
       gl.uniform1f(uniforms.uStretchK, deform.stretchSensitivity);
       gl.uniform1f(uniforms.uWobble, deform.wobble);
       gl.uniform1f(uniforms.uEdge, dial.edgeBend);
-      gl.uniform1f(uniforms.uSpread, dial.dispersion);
+      gl.uniform1f(uniforms.uSpread, aberration.accentTint);
+      gl.uniform1f(uniforms.uCaAmount, aberration.amount);
+      gl.uniform1f(uniforms.uCaFocus, aberration.edgeFocus);
+      gl.uniform1f(uniforms.uCaMix, aberration.rgbSplit);
 
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
