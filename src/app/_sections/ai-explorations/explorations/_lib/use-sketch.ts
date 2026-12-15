@@ -41,6 +41,11 @@ export type SketchEnv<C> = {
   pointer: SketchPointer;
   /** Pointer and key events since the previous frame. Cleared after every frame. */
   events: SketchEvent[];
+  /**
+   * Keys held down while the canvas has focus, by `KeyboardEvent.key`. Emptied on key up, blur
+   * and teardown, so a key can never stay stuck. Only a focusable canvas ever receives keys.
+   */
+  keys: Set<string>;
 };
 
 export type Sketch<C> = {
@@ -107,6 +112,7 @@ function useSketchCore<C>(
         dragged: false,
       },
       events: [],
+      keys: new Set(),
     };
 
     const sketch = factory(env);
@@ -286,10 +292,19 @@ function useSketchCore<C>(
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
+      env.keys.add(event.key);
       env.events.push({ type: 'key', key: event.key, x: pointer.x, y: pointer.y });
       if (event.key.startsWith('Arrow') || event.key === ' ' || event.key === 'Enter') {
         event.preventDefault();
       }
+    };
+
+    const onKeyUp = (event: KeyboardEvent) => {
+      env.keys.delete(event.key);
+    };
+
+    const onBlur = () => {
+      env.keys.clear();
     };
 
     canvas.addEventListener('pointerenter', onPointerEnter);
@@ -299,6 +314,8 @@ function useSketchCore<C>(
     canvas.addEventListener('pointercancel', onPointerCancel);
     canvas.addEventListener('pointerleave', onPointerLeave);
     canvas.addEventListener('keydown', onKeyDown);
+    canvas.addEventListener('keyup', onKeyUp);
+    canvas.addEventListener('blur', onBlur);
 
     return () => {
       disposed = true;
@@ -314,6 +331,9 @@ function useSketchCore<C>(
       canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('pointerleave', onPointerLeave);
       canvas.removeEventListener('keydown', onKeyDown);
+      canvas.removeEventListener('keyup', onKeyUp);
+      canvas.removeEventListener('blur', onBlur);
+      env.keys.clear();
       sketch.dispose?.();
     };
   }, [factory, getContext, beforeFrame]);

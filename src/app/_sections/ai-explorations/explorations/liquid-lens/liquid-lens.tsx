@@ -39,6 +39,13 @@ const DIALS = {
   },
 } satisfies DialConfig;
 
+/** The words painted under the lens. The DOM repeats them for screen readers. */
+const HEADLINE = 'refract';
+const SMALL_PRINT = [
+  'a drop of glass bends whatever sits under it.',
+  'the small print was always meant to be read up close.',
+];
+
 const VERTEX = `#version 300 es
 in vec2 aPosition;
 void main() {
@@ -144,7 +151,8 @@ void main() {
   vec2 hl2 = q / r - vec2(0.42, -0.5);
   col = mix(col, vec3(1.0), exp(-dot(hl2, hl2) * 60.0) * 0.18);
 
-  float edge = smoothstep(1.0, 1.0 - 1.5 / r, n);
+  float edge = 1.0 - smoothstep(1.0 - 1.5 / r, 1.0, n);
+
   outColor = vec4(mix(outside, col, edge), 1.0);
 }`;
 
@@ -256,17 +264,13 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>, tune: Tune<typ
     sctx.textAlign = 'center';
     sctx.textBaseline = 'alphabetic';
     sctx.font = `italic ${size}px ${colors.fontDisplay}`;
-    sctx.fillText('refract', w / 2, h * 0.54);
+    sctx.fillText(HEADLINE, w / 2, h * 0.54);
 
     // Small print, which is what the lens is for.
     const print = Math.max(9, w * 0.016) * smallPrint;
     sctx.font = `${print}px ${colors.fontMono}`;
     sctx.fillStyle = rgba(colors.secondary);
-    const lines = [
-      'a drop of glass bends whatever sits under it.',
-      'the small print was always meant to be read up close.',
-    ];
-    lines.forEach((line, i) => {
+    SMALL_PRINT.forEach((line, i) => {
       sctx.fillText(line, w / 2, h * 0.68 + i * Math.max(14, w * 0.026) * smallPrint);
     });
 
@@ -390,6 +394,10 @@ export default function LiquidLens() {
         role="img"
         aria-label="A drop of glass that follows the pointer and magnifies the type beneath it."
       />
+      {/* The type lives in a WebGL texture, so repeat its words for assistive technology. */}
+      <p className="visually-hidden">
+        {HEADLINE}. {SMALL_PRINT.join(' ')}
+      </p>
       {tuning && <LiquidLensDials tune={tune} />}
     </>
   );

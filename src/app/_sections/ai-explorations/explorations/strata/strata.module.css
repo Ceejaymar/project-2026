@@ -27,7 +27,53 @@
     left: var(--space-4);
   }
 
-  .label[data-side="right"] {
+  .clear {
+    position: absolute;
+    top: var(--space-4);
     right: var(--space-4);
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  .clear .label {
+    position: static;
+  }
+
+  /* A 1.75rem hit area that sits on the label's line without pushing it down. */
+  .reset {
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-block: -0.5rem;
+    margin-inline-end: -0.375rem;
+    padding: 0;
+
+    border: 0;
+    border-radius: var(--radius-full);
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    touch-action: manipulation;
+
+    transition:
+      color var(--duration-fast) var(--ease-out),
+      background-color var(--duration-fast) var(--ease-out);
+  }
+
+  .reset:hover {
+    color: var(--color-text-primary);
+    background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+  }
+
+  .reset:focus-visible {
+    color: var(--color-text-primary);
+    outline-offset: 0;
+  }
+
+  .reset svg {
+    width: 0.875rem;
+    height: 0.875rem;
   }
 }

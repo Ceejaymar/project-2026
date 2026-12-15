@@ -1,7 +1,7 @@
 'use client';
 
 import { type DialConfig, useDialKit } from 'dialkit';
-import { useCallback } from 'react';
+import { useCallback, useId } from 'react';
 import { clamp, damp } from '../_lib/math';
 import { rgba } from '../_lib/theme-colors';
 import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
@@ -113,11 +113,15 @@ function createEmbers(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
           clamp(pointer.vx * 0.002, -1, 1)
         : 0;
       wind = damp(wind, target, windDial.response, dt);
-      stoke = damp(stoke, pointer.down ? 1 : 0, pointer.down ? 2 : 1, dt);
+      // Holding Space or Enter on the focused canvas stokes like holding the pointer down.
+      const keyHeld = env.keys.has(' ') || env.keys.has('Enter');
+      const stoking = pointer.down || keyHeld;
+      stoke = damp(stoke, stoking ? 1 : 0, stoking ? 2 : 1, dt);
 
-      if (pointer.down) {
-        const cx = Math.floor(pointer.x / cellW);
-        const cy = Math.floor(pointer.y / LINE);
+      if (stoking) {
+        // The keyboard has no position, so it stokes the base of the fire.
+        const cx = pointer.down ? Math.floor(pointer.x / cellW) : Math.floor(cols / 2);
+        const cy = pointer.down ? Math.floor(pointer.y / LINE) : rows - 4;
         for (let y = cy - 1; y <= cy + 1; y++) {
           for (let x = cx - 2; x <= cx + 2; x++) {
             if (x < 0 || x >= cols || y < 0 || y >= rows) continue;
@@ -199,15 +203,23 @@ export default function Embers() {
   const tuning = useTuningActive('embers');
   const factory = useCallback((env: Env2D) => createEmbers(env, tune), [tune]);
   const canvasRef = useSketch(factory);
+  const descriptionId = useId();
 
   return (
     <>
+      {/* biome-ignore lint/a11y/useSemanticElements: the canvas itself is the control; a wrapping button would steal its pointer input. */}
       <canvas
         ref={canvasRef}
         className={styles.canvas}
-        role="img"
-        aria-label="A fire drawn in text characters that leans away from the pointer and roars when pressed."
+        role="button"
+        tabIndex={0}
+        aria-label="Stoke the fire"
+        aria-describedby={descriptionId}
       />
+      <span id={descriptionId} className="visually-hidden">
+        A fire drawn in text characters that leans away from the pointer. Hold Space or Enter, or
+        press and hold, to make it roar.
+      </span>
       {tuning && <EmbersDials tune={tune} />}
     </>
   );

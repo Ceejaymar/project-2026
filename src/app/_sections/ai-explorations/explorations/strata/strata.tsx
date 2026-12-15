@@ -1,7 +1,8 @@
 'use client';
 
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react';
 import { type DialConfig, useDialKit } from 'dialkit';
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { flatten, mixColor, type RGB, rgba } from '../_lib/theme-colors';
 import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
 import { type Env2D, type Sketch2D, useSketch } from '../_lib/use-sketch';
@@ -37,7 +38,14 @@ const DIALS = {
 const LAYERS: (number | 'accent' | 'gold')[] = [-0.6, 0.55, 1, 'accent', -0.25, 0.85, 'gold', 0.2];
 const SHADES = 2;
 
-function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
+const DRAIN_SECONDS = 1.8;
+
+type StrataSketch = Sketch2D & {
+  /** Opens the floor: the same drain a double-click starts. */
+  drain: () => void;
+};
+
+function createStrata(env: Env2D, tune: Tune<typeof DIALS>): StrataSketch {
   let CELL = 3;
   let builtDune = 1;
   let gw = 0;
@@ -174,6 +182,10 @@ function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
   }
 
   return {
+    drain() {
+      drain = DRAIN_SECONDS;
+    },
+
     resize: build,
 
     restyle: buildPalette,
@@ -188,7 +200,7 @@ function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
       const LAYER_SECONDS = pour.layerSeconds;
 
       for (const event of env.events) {
-        if (event.type === 'doubletap') drain = 1.8;
+        if (event.type === 'doubletap') drain = DRAIN_SECONDS;
         // Each new press starts a colour different from the last one poured.
         if (event.type === 'down') {
           pourLayer = otherLayer(pourLayer);
@@ -217,6 +229,10 @@ function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
       if (drain > 0) {
         drain -= dt;
         grid.fill(0, (gh - 1) * gw);
+
+        if (drain <= 0) {
+          grid.fill(0);
+        }
       }
 
       for (let i = 0; i < sand.fallSpeed; i++) step();
@@ -249,7 +265,15 @@ function StrataDials({ tune }: { tune: Tune<typeof DIALS> }) {
 export default function Strata() {
   const tune = useTuning(DIALS);
   const tuning = useTuningActive('strata');
-  const factory = useCallback((env: Env2D) => createStrata(env, tune), [tune]);
+  const sketchRef = useRef<StrataSketch | null>(null);
+  const factory = useCallback(
+    (env: Env2D) => {
+      const sketch = createStrata(env, tune);
+      sketchRef.current = sketch;
+      return sketch;
+    },
+    [tune],
+  );
   const canvasRef = useSketch(factory);
 
   return (
@@ -263,9 +287,18 @@ export default function Strata() {
       <p className={styles.label} data-side="left">
         Click and hold
       </p>
-      <p className={styles.label} data-side="right">
-        Double-click to clear
-      </p>
+      <div className={styles.clear}>
+        <p className={styles.label}>Double-click to clear</p>
+        <button
+          type="button"
+          className={styles.reset}
+          aria-label="Clear sand"
+          title="Clear sand"
+          onClick={() => sketchRef.current?.drain()}
+        >
+          <ArrowCounterClockwiseIcon aria-hidden="true" />
+        </button>
+      </div>
       {tuning && <StrataDials tune={tune} />}
     </>
   );
