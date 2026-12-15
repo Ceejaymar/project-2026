@@ -1,3 +1,4 @@
+import { withDialKit } from 'dialkit/next';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
@@ -22,4 +23,5 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// DialKit's save helper runs only under `next dev`; production builds are untouched.
+export default withDialKit(nextConfig);

@@ -20,7 +20,7 @@ export const aiExplorations: AIExploration[] = [
   {
     id: 'liquid-lens',
     title: 'Liquid Lens',
-    description: 'Move over the type. Press to magnify.',
+    description: 'Move over the type to magnify it.',
     size: 'wide',
     component: LiquidLens,
   },

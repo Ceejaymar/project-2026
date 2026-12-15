@@ -1,5 +1,6 @@
 import { aiExplorations } from './ai-explorations-content';
 import styles from './ai-explorations-section.module.css';
+import { TuningProvider, TuningToggle } from './explorations/_lib/tuning';
 
 export default function AIExplorationsSection() {
   return (
@@ -21,35 +22,39 @@ export default function AIExplorationsSection() {
           </p>
         </header>
 
-        <div className={styles.gridContainer}>
-          <div className={styles.grid}>
-            {aiExplorations.map((exploration) => {
-              const Component = exploration.component;
+        <TuningProvider>
+          <div className={styles.gridContainer}>
+            <div className={styles.grid}>
+              {aiExplorations.map((exploration) => {
+                const Component = exploration.component;
 
-              return (
-                <article
-                  key={exploration.id}
-                  data-size={exploration.size}
-                  className={styles.tile}
-                  aria-label={exploration.title}
-                >
-                  <div className={styles.visual}>
-                    {Component ? (
-                      <Component />
-                    ) : (
-                      <span className={styles.placeholder}>Experiment preview</span>
-                    )}
-                  </div>
+                return (
+                  <article
+                    key={exploration.id}
+                    data-size={exploration.size}
+                    className={styles.tile}
+                    aria-label={exploration.title}
+                  >
+                    <div className={styles.visual}>
+                      {Component ? (
+                        <Component />
+                      ) : (
+                        <span className={styles.placeholder}>Experiment preview</span>
+                      )}
+                    </div>
 
-                  {/* <div className={styles.meta}>
+                    <TuningToggle id={exploration.id} title={exploration.title} />
+
+                    {/* <div className={styles.meta}>
                     <h3 className={styles.experimentTitle}>{exploration.title}</h3>
                     <p className={styles.experimentDescription}>{exploration.description}</p>
                   </div> */}
-                </article>
-              );
-            })}
+                  </article>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </TuningProvider>
       </div>
     </section>
   );

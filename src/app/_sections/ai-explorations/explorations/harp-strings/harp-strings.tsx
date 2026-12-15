@@ -1,16 +1,34 @@
 'use client';
 
+import { type DialConfig, useDialKit } from 'dialkit';
+import { useCallback } from 'react';
 import { clamp } from '../_lib/math';
 import { rgba } from '../_lib/theme-colors';
+import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
 import { type Env2D, type Sketch2D, useSketch } from '../_lib/use-sketch';
 import styles from './harp-strings.module.css';
 
-const STRING_COUNT = 13;
+/** Tuning dials. The defaults here are the production values. */
+const DIALS = {
+  strings: {
+    count: [13, 4, 32, 1],
+    span: [0.76, 0.3, 0.95, 0.01],
+    tension: [1, 0.3, 2.5, 0.05],
+  },
+  pluck: {
+    strength: [1, 0.3, 3, 0.05],
+    velocityBoost: [1, 0, 3, 0.05],
+  },
+  decay: {
+    damping: [1.4, 0, 8, 0.1],
+    viscosity: [40, 0, 200, 1],
+    glowFade: [2.2, 0.3, 8, 0.1],
+  },
+} satisfies DialConfig;
+
 const POINTS = 56;
 const STEP = 1 / 600;
 const MAX_STEPS = 24;
-const DAMPING = 1.4;
-const VISCOSITY = 40;
 
 type HarpString = {
   x: number;
@@ -22,8 +40,9 @@ type HarpString = {
 
 type Hold = { index: number; at: number; limit: number };
 
-function createHarpStrings(env: Env2D): Sketch2D {
+function createHarpStrings(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
   let strings: HarpString[] = [];
+  let built = { count: 0, span: 0 };
   let top = 0;
   let bottom = 0;
   let hold: Hold | null = null;
@@ -37,25 +56,35 @@ function createHarpStrings(env: Env2D): Sketch2D {
     }
   }
 
+  function build() {
+    const STRING_COUNT = tune.current.strings.count;
+    const { span } = tune.current.strings;
+    built = { count: STRING_COUNT, span };
+    top = env.height * (0.5 - span / 2);
+    bottom = env.height * (0.5 + span / 2);
+    const gap = env.width / (STRING_COUNT + 1);
+    strings = Array.from({ length: STRING_COUNT }, (_, i) => ({
+      x: gap * (i + 1),
+      u: new Float32Array(POINTS),
+      v: new Float32Array(POINTS),
+      // Lower strings on the left, like a harp.
+      tension: (0.22 + (i / Math.max(1, STRING_COUNT - 1)) * 0.5) / (STEP * STEP),
+      glow: 0,
+    }));
+    hold = null;
+    prevX = null;
+  }
+
   return {
-    resize() {
-      top = env.height * 0.12;
-      bottom = env.height * 0.88;
-      const gap = env.width / (STRING_COUNT + 1);
-      strings = Array.from({ length: STRING_COUNT }, (_, i) => ({
-        x: gap * (i + 1),
-        u: new Float32Array(POINTS),
-        v: new Float32Array(POINTS),
-        // Lower strings on the left, like a harp.
-        tension: (0.22 + (i / (STRING_COUNT - 1)) * 0.5) / (STEP * STEP),
-        glow: 0,
-      }));
-      hold = null;
-      prevX = null;
-    },
+    resize: build,
 
     frame() {
       const { ctx, dt, pointer, colors } = env;
+      const { strings: stringDial, pluck, decay } = tune.current;
+      if (stringDial.count !== built.count || stringDial.span !== built.span) build();
+      const DAMPING = decay.damping;
+      const VISCOSITY = decay.viscosity;
+      const tensionScale = stringDial.tension;
       const span = bottom - top;
       const inSpan = pointer.inside && pointer.y > top && pointer.y < bottom;
 
@@ -66,7 +95,8 @@ function createHarpStrings(env: Env2D): Sketch2D {
           const b = pointer.x - strings[s].x;
           if ((a < 0 && b >= 0) || (a > 0 && b <= 0)) {
             const at = clamp(Math.round(((pointer.y - top) / span) * (POINTS - 1)), 2, POINTS - 3);
-            hold = { index: s, at, limit: clamp(8 + Math.abs(pointer.vx) * 0.012, 10, 26) };
+            const limit = 8 + Math.abs(pointer.vx) * 0.012 * pluck.velocityBoost;
+            hold = { index: s, at, limit: clamp(limit, 10, 26) * pluck.strength };
             break;
           }
         }
@@ -92,14 +122,14 @@ function createHarpStrings(env: Env2D): Sketch2D {
         for (let step = 0; step < steps; step++) {
           for (let i = 1; i < POINTS - 1; i++) {
             const a =
-              tension * (u[i - 1] - 2 * u[i] + u[i + 1]) +
+              tension * tensionScale * (u[i - 1] - 2 * u[i] + u[i + 1]) +
               VISCOSITY * (v[i - 1] - 2 * v[i] + v[i + 1]) -
               DAMPING * v[i];
             v[i] += a * STEP;
           }
           for (let i = 1; i < POINTS - 1; i++) u[i] += v[i] * STEP;
         }
-        strings[s].glow *= Math.exp(-2.2 * dt);
+        strings[s].glow *= Math.exp(-decay.glowFade * dt);
       }
 
       ctx.clearRect(0, 0, env.width, env.height);
@@ -143,15 +173,27 @@ function createHarpStrings(env: Env2D): Sketch2D {
   };
 }
 
+function HarpStringsDials({ tune }: { tune: Tune<typeof DIALS> }) {
+  const values = useDialKit('Harp', DIALS, { id: 'harp-strings' });
+  useDialSync(tune, values);
+  return null;
+}
+
 export default function HarpStrings() {
-  const canvasRef = useSketch(createHarpStrings);
+  const tune = useTuning(DIALS);
+  const tuning = useTuningActive('harp-strings');
+  const factory = useCallback((env: Env2D) => createHarpStrings(env, tune), [tune]);
+  const canvasRef = useSketch(factory);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className={styles.canvas}
-      role="img"
-      aria-label="A row of strings that bend and vibrate when the pointer sweeps across them."
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className={styles.canvas}
+        role="img"
+        aria-label="A row of strings that bend and vibrate when the pointer sweeps across them."
+      />
+      {process.env.NODE_ENV === 'development' && tuning && <HarpStringsDials tune={tune} />}
+    </>
   );
 }

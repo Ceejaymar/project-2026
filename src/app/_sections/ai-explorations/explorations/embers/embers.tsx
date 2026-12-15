@@ -1,19 +1,45 @@
 'use client';
 
+import { type DialConfig, useDialKit } from 'dialkit';
+import { useCallback } from 'react';
 import { clamp, damp } from '../_lib/math';
 import { rgba } from '../_lib/theme-colors';
+import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
 import { type Env2D, type Sketch2D, useSketch } from '../_lib/use-sketch';
 import styles from './embers.module.css';
 
+/** Tuning dials. The defaults here are the production values. */
+const DIALS = {
+  fire: {
+    width: [0.42, 0.1, 0.9, 0.01],
+    height: [1, 0.4, 2.5, 0.05],
+    turbulence: [1.6, 0, 5, 0.05],
+    speed: [30, 8, 60, 1],
+  },
+  type: {
+    fontSize: [12, 8, 28, 1],
+  },
+  wind: {
+    strength: [0.8, 0, 3, 0.05],
+    response: [3, 0.5, 12, 0.1],
+  },
+  stoke: {
+    heat: [0.35, 0, 1, 0.01],
+    roar: [0.7, 0, 1.5, 0.05],
+  },
+  sparks: {
+    count: [24, 0, 120, 1],
+    rate: [0.25, 0, 1, 0.01],
+  },
+} satisfies DialConfig;
+
 const RAMP = " .'`:-~=+*x%#@";
-const FONT_SIZE = 12;
-const LINE = 12;
-const TICK = 1 / 30;
-const SPARKS = 24;
 
 type Spark = { x: number; y: number; vx: number; vy: number; life: number };
 
-function createEmbers(env: Env2D): Sketch2D {
+function createEmbers(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
+  let FONT_SIZE = 12;
+  let LINE = 12;
   let cols = 0;
   let rows = 0;
   let cellW = 7;
@@ -31,6 +57,8 @@ function createEmbers(env: Env2D): Sketch2D {
   }
 
   function rebuild() {
+    FONT_SIZE = tune.current.type.fontSize;
+    LINE = FONT_SIZE;
     measure();
     cols = Math.max(1, Math.floor(env.width / cellW));
     rows = Math.max(4, Math.floor(env.height / LINE));
@@ -38,7 +66,8 @@ function createEmbers(env: Env2D): Sketch2D {
   }
 
   function update() {
-    const base = 0.42 + stoke * 0.2;
+    const { fire, stoke: stokeDial } = tune.current;
+    const base = fire.width + stoke * 0.2;
     const left = Math.floor(cols * (0.5 - base / 2));
     const right = Math.ceil(cols * (0.5 + base / 2));
     for (const y of [rows - 1, rows - 2]) {
@@ -53,10 +82,10 @@ function createEmbers(env: Env2D): Sketch2D {
 
     // Each cell takes its heat from just below, shifted by the wind, minus an uneven
     // amount of cooling. The uneven cooling is what tears the sheet into tongues.
-    const cooling = (2.1 - stoke * 0.7) / rows;
+    const cooling = (2.1 - stoke * stokeDial.roar) / rows / fire.height;
     for (let y = 0; y < rows - 2; y++) {
       for (let x = 0; x < cols; x++) {
-        const shift = Math.round(wind + (Math.random() - 0.5) * 1.6);
+        const shift = Math.round(wind + (Math.random() - 0.5) * fire.turbulence);
         const sx = clamp(x - shift, 1, cols - 2);
         const below = (y + 1) * cols;
         const side = Math.random() < 0.5 ? -1 : 1;
@@ -74,12 +103,16 @@ function createEmbers(env: Env2D): Sketch2D {
 
     frame() {
       const { ctx, dt, pointer, colors, width: w, height: h, reducedMotion } = env;
+      const { fire, type, wind: windDial, stoke: stokeDial, sparks: sparkDial } = tune.current;
+      if (type.fontSize !== FONT_SIZE) rebuild();
+      const TICK = 1 / fire.speed;
 
       // The cursor is a breeze: flames lean away from it.
       const target = pointer.inside
-        ? clamp((w / 2 - pointer.x) / (w * 0.3), -1, 1) * 0.8 + clamp(pointer.vx * 0.002, -1, 1)
+        ? clamp((w / 2 - pointer.x) / (w * 0.3), -1, 1) * windDial.strength +
+          clamp(pointer.vx * 0.002, -1, 1)
         : 0;
-      wind = damp(wind, target, 3, dt);
+      wind = damp(wind, target, windDial.response, dt);
       stoke = damp(stoke, pointer.down ? 1 : 0, pointer.down ? 2 : 1, dt);
 
       if (pointer.down) {
@@ -88,7 +121,7 @@ function createEmbers(env: Env2D): Sketch2D {
         for (let y = cy - 1; y <= cy + 1; y++) {
           for (let x = cx - 2; x <= cx + 2; x++) {
             if (x < 0 || x >= cols || y < 0 || y >= rows) continue;
-            heat[y * cols + x] = Math.min(1.1, heat[y * cols + x] + 0.35);
+            heat[y * cols + x] = Math.min(1.1, heat[y * cols + x] + stokeDial.heat);
           }
         }
       }
@@ -97,7 +130,7 @@ function createEmbers(env: Env2D): Sketch2D {
       while (clock > TICK) {
         clock -= TICK;
         update();
-        if (sparks.length < SPARKS && Math.random() < 0.25 + stoke * 0.5) {
+        if (sparks.length < sparkDial.count && Math.random() < sparkDial.rate + stoke * 0.5) {
           sparks.push({
             x: w / 2 + (Math.random() - 0.5) * w * 0.3,
             y: h - LINE * 3,
@@ -155,15 +188,27 @@ function createEmbers(env: Env2D): Sketch2D {
   };
 }
 
+function EmbersDials({ tune }: { tune: Tune<typeof DIALS> }) {
+  const values = useDialKit('Embers', DIALS, { id: 'embers' });
+  useDialSync(tune, values);
+  return null;
+}
+
 export default function Embers() {
-  const canvasRef = useSketch(createEmbers);
+  const tune = useTuning(DIALS);
+  const tuning = useTuningActive('embers');
+  const factory = useCallback((env: Env2D) => createEmbers(env, tune), [tune]);
+  const canvasRef = useSketch(factory);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className={styles.canvas}
-      role="img"
-      aria-label="A fire drawn in text characters that leans away from the pointer and roars when pressed."
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className={styles.canvas}
+        role="img"
+        aria-label="A fire drawn in text characters that leans away from the pointer and roars when pressed."
+      />
+      {process.env.NODE_ENV === 'development' && tuning && <EmbersDials tune={tune} />}
+    </>
   );
 }

@@ -1,9 +1,38 @@
 'use client';
 
+import { type DialConfig, useDialKit } from 'dialkit';
+import { useCallback } from 'react';
 import { clamp } from '../_lib/math';
 import { type RGB, rgba } from '../_lib/theme-colors';
+import { type Tune, useDialSync, useTuning, useTuningActive } from '../_lib/tuning';
 import { type SketchEnv, useGLSketch } from '../_lib/use-sketch';
 import styles from './liquid-lens.module.css';
+
+/** Tuning dials. The defaults here are the production values. */
+const DIALS = {
+  motion: {
+    driftSpeed: [0.75, 0, 3, 0.05],
+    driftRange: [0.75, 0, 1.6, 0.05],
+    followStiffness: [110, 20, 300, 1],
+    followDamping: [15, 4, 40, 0.5],
+  },
+  lens: {
+    size: [0.22, 0.08, 0.35, 0.005],
+    zoom: [3, 1, 4, 0.01],
+    edgeBend: [0.45, 0, 1.5, 0.01],
+    dispersion: [0.07, 0, 0.3, 0.005],
+  },
+  deform: {
+    stretch: [0.4, 0, 1, 0.01],
+    stretchSensitivity: [1, 0.2, 4, 0.05],
+    wobble: [1, 0, 5, 0.05],
+    wobbleSpeed: [1, 0, 4, 0.05],
+  },
+  type: {
+    headline: [1.15, 0.5, 1.6, 0.01],
+    smallPrint: [1.16, 0.6, 2, 0.01],
+  },
+} satisfies DialConfig;
 
 const VERTEX = `#version 300 es
 in vec2 aPosition;
@@ -25,6 +54,11 @@ uniform vec3 uAccent;
 uniform vec3 uGold;
 uniform vec3 uRim;
 uniform float uShadow;
+uniform float uStretch;
+uniform float uStretchK;
+uniform float uWobble;
+uniform float uEdge;
+uniform float uSpread;
 
 out vec4 outColor;
 
@@ -45,13 +79,13 @@ void main() {
   float speed = length(uVel);
   vec2 dir = speed > 1.0 ? uVel / speed : vec2(1.0, 0.0);
   vec2 perp = vec2(-dir.y, dir.x);
-  float stretch = 1.0 + clamp(speed / (uRadius * 10.0), 0.0, 0.4);
+  float stretch = 1.0 + clamp(speed * uStretchK / (uRadius * 10.0), 0.0, uStretch);
   vec2 q = vec2(dot(p, dir) / stretch, dot(p, perp) * stretch);
 
   float angle = atan(q.y, q.x);
-  float wobble = 1.0
-    + 0.016 * sin(angle * 3.0 + uTime * 1.6)
-    + 0.010 * sin(angle * 5.0 - uTime * 2.2);
+  float wobble = 1.0 + uWobble * (
+    0.016 * sin(angle * 3.0 + uTime * 1.6)
+    + 0.010 * sin(angle * 5.0 - uTime * 2.2));
   float r = uRadius * wobble;
   float n = length(q) / r;
 
@@ -68,12 +102,12 @@ void main() {
   float z = sqrt(max(0.0, 1.0 - n * n));
 
   // Magnify the middle, bend hard near the rim.
-  float k = mix(uMag, 1.0, n * n) + pow(n, 7.0) * 0.45;
+  float k = mix(uMag, 1.0, n * n) + pow(n, 7.0) * uEdge;
   vec2 offset = p * k;
   vec3 col = sampleAt(uCenter + offset);
 
   // Dispersion, but tinted with the theme accents instead of a rainbow.
-  float spread = pow(n, 3.0) * 0.07;
+  float spread = pow(n, 3.0) * uSpread;
   float l0 = luma(col);
   float la = luma(sampleAt(uCenter + offset * (1.0 + spread)));
   float lg = luma(sampleAt(uCenter + offset * (1.0 - spread)));
@@ -108,6 +142,11 @@ const UNIFORMS = [
   'uGold',
   'uRim',
   'uShadow',
+  'uStretch',
+  'uStretchK',
+  'uWobble',
+  'uEdge',
+  'uSpread',
 ] as const;
 
 type UniformName = (typeof UNIFORMS)[number];
@@ -127,7 +166,7 @@ function compile(gl: WebGL2RenderingContext, type: number, source: string) {
 
 const vec3 = (c: RGB): [number, number, number] => [c.r / 255, c.g / 255, c.b / 255];
 
-function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
+function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>, tune: Tune<typeof DIALS>) {
   const gl = env.ctx;
 
   const vs = compile(gl, gl.VERTEX_SHADER, VERTEX);
@@ -164,12 +203,19 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
   const source = document.createElement('canvas');
   const sctx = source.getContext('2d');
 
-  const lens = { x: 0, y: 0, vx: 0, vy: 0, r: 0, rv: 0, mag: 0.6 };
+  const lens = { x: 0, y: 0, vx: 0, vy: 0, r: 0, rv: 0, mag: 1 / tune.current.lens.zoom };
   let placed = false;
+  // Own clocks, so changing a speed dial never makes the drift or wobble jump.
+  let driftClock = 0;
+  let wobbleClock = 0;
+  const painted = { headline: 0, smallPrint: 0 };
 
   function paintSource() {
     const { width: w, height: h, dpr, colors } = env;
     if (!sctx || w === 0 || h === 0) return;
+    const { headline, smallPrint } = tune.current.type;
+    painted.headline = headline;
+    painted.smallPrint = smallPrint;
     source.width = Math.round(w * dpr);
     source.height = Math.round(h * dpr);
     sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -184,7 +230,7 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
     }
 
     // Headline
-    const size = Math.min(h * 0.34, w * 0.24);
+    const size = Math.min(h * 0.34, w * 0.24) * headline;
     sctx.fillStyle = rgba(colors.fg);
     sctx.textAlign = 'center';
     sctx.textBaseline = 'alphabetic';
@@ -192,14 +238,15 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
     sctx.fillText('refract', w / 2, h * 0.54);
 
     // Small print, which is what the lens is for.
-    sctx.font = `${Math.max(9, w * 0.016)}px ${colors.fontMono}`;
+    const print = Math.max(9, w * 0.016) * smallPrint;
+    sctx.font = `${print}px ${colors.fontMono}`;
     sctx.fillStyle = rgba(colors.secondary);
     const lines = [
       'a drop of glass bends whatever sits under it.',
       'the small print was always meant to be read up close.',
     ];
     lines.forEach((line, i) => {
-      sctx.fillText(line, w / 2, h * 0.68 + i * Math.max(14, w * 0.026));
+      sctx.fillText(line, w / 2, h * 0.68 + i * Math.max(14, w * 0.026) * smallPrint);
     });
 
     sctx.textAlign = 'left';
@@ -220,7 +267,7 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
       if (!placed) {
         lens.x = env.width / 2;
         lens.y = env.height / 2;
-        lens.r = Math.min(env.width, env.height) * 0.14;
+        lens.r = Math.min(env.width, env.height) * tune.current.lens.size * 0.78;
         placed = true;
       }
       paintSource();
@@ -228,8 +275,13 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
     restyle: paintSource,
     frame() {
       const { width: w, height: h, dpr, dt, pointer, colors, reducedMotion } = env;
-      const t = env.time;
-      const base = Math.min(w, h) * 0.18;
+      const { motion, lens: dial, deform, type } = tune.current;
+      if (type.headline !== painted.headline || type.smallPrint !== painted.smallPrint) {
+        paintSource();
+      }
+      driftClock += dt * motion.driftSpeed;
+      wobbleClock += dt * deform.wobbleSpeed;
+      const base = Math.min(w, h) * dial.size;
 
       let tx: number;
       let ty: number;
@@ -237,17 +289,17 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
       if (pointer.inside) {
         tx = pointer.x;
         ty = pointer.y;
-        targetR = pointer.down ? base * 1.25 : base;
+        targetR = base;
       } else {
-        const drift = reducedMotion ? 0 : 1;
-        tx = w / 2 + Math.sin(t * 0.45) * w * 0.24 * drift;
-        ty = h * 0.47 + Math.sin(t * 0.8) * h * 0.08 * drift;
+        const drift = reducedMotion ? 0 : motion.driftRange;
+        tx = w / 2 + Math.sin(driftClock * 0.45) * w * 0.24 * drift;
+        ty = h * 0.47 + Math.sin(driftClock * 0.8) * h * 0.08 * drift;
         targetR = base * 0.85;
       }
 
       // Underdamped springs: the drop lags, then settles with a little wobble.
-      const ax = (tx - lens.x) * 110 - lens.vx * 15;
-      const ay = (ty - lens.y) * 110 - lens.vy * 15;
+      const ax = (tx - lens.x) * motion.followStiffness - lens.vx * motion.followDamping;
+      const ay = (ty - lens.y) * motion.followStiffness - lens.vy * motion.followDamping;
       lens.vx += ax * dt;
       lens.vy += ay * dt;
       lens.x += lens.vx * dt;
@@ -257,7 +309,7 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
       lens.rv += ar * dt;
       lens.r += lens.rv * dt;
 
-      const targetMag = pointer.down ? 0.42 : 0.6;
+      const targetMag = 1 / dial.zoom;
       lens.mag += (targetMag - lens.mag) * clamp(dt * 10, 0, 1);
 
       gl.uniform1i(uniforms.uTex, 0);
@@ -265,12 +317,17 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
       gl.uniform2f(uniforms.uCenter, lens.x * dpr, (h - lens.y) * dpr);
       gl.uniform1f(uniforms.uRadius, Math.max(1, lens.r * dpr));
       gl.uniform2f(uniforms.uVel, lens.vx * dpr, -lens.vy * dpr);
-      gl.uniform1f(uniforms.uTime, reducedMotion ? 0 : t);
+      gl.uniform1f(uniforms.uTime, reducedMotion ? 0 : wobbleClock);
       gl.uniform1f(uniforms.uMag, lens.mag);
       gl.uniform3f(uniforms.uAccent, ...vec3(colors.accent));
       gl.uniform3f(uniforms.uGold, ...vec3(colors.gold));
       gl.uniform3f(uniforms.uRim, ...vec3(colors.fg));
       gl.uniform1f(uniforms.uShadow, colors.isDark ? 0.35 : 0.12);
+      gl.uniform1f(uniforms.uStretch, deform.stretch);
+      gl.uniform1f(uniforms.uStretchK, deform.stretchSensitivity);
+      gl.uniform1f(uniforms.uWobble, deform.wobble);
+      gl.uniform1f(uniforms.uEdge, dial.edgeBend);
+      gl.uniform1f(uniforms.uSpread, dial.dispersion);
 
       gl.bindVertexArray(vao);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -286,15 +343,30 @@ function createLiquidLens(env: SketchEnv<WebGL2RenderingContext>) {
   };
 }
 
+function LiquidLensDials({ tune }: { tune: Tune<typeof DIALS> }) {
+  const values = useDialKit('Liquid Lens', DIALS, { id: 'liquid-lens' });
+  useDialSync(tune, values);
+  return null;
+}
+
 export default function LiquidLens() {
-  const canvasRef = useGLSketch(createLiquidLens);
+  const tune = useTuning(DIALS);
+  const tuning = useTuningActive('liquid-lens');
+  const factory = useCallback(
+    (env: SketchEnv<WebGL2RenderingContext>) => createLiquidLens(env, tune),
+    [tune],
+  );
+  const canvasRef = useGLSketch(factory);
 
   return (
-    <canvas
-      ref={canvasRef}
-      className={styles.canvas}
-      role="img"
-      aria-label="A drop of glass that follows the pointer and magnifies the type beneath it."
-    />
+    <>
+      <canvas
+        ref={canvasRef}
+        className={styles.canvas}
+        role="img"
+        aria-label="A drop of glass that follows the pointer and magnifies the type beneath it."
+      />
+      {process.env.NODE_ENV === 'development' && tuning && <LiquidLensDials tune={tune} />}
+    </>
   );
 }
