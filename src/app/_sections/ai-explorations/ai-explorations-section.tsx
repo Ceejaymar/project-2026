@@ -41,10 +41,10 @@ export default function AIExplorationsSection() {
                     )}
                   </div>
 
-                  <div className={styles.meta}>
+                  {/* <div className={styles.meta}>
                     <h3 className={styles.experimentTitle}>{exploration.title}</h3>
                     <p className={styles.experimentDescription}>{exploration.description}</p>
-                  </div>
+                  </div> */}
                 </article>
               );
             })}
