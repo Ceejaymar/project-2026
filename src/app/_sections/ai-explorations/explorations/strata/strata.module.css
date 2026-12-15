@@ -8,4 +8,26 @@
     cursor: none;
     touch-action: none;
   }
+
+  .label {
+    position: absolute;
+    top: var(--space-4);
+    margin: 0;
+
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .label[data-side="left"] {
+    left: var(--space-4);
+  }
+
+  .label[data-side="right"] {
+    right: var(--space-4);
+  }
 }

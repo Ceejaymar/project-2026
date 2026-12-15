@@ -12,19 +12,29 @@ const DIALS = {
   pour: {
     rate: [26, 2, 120, 1],
     spread: [7, 1, 30, 1],
-    layerSeconds: [0.9, 0.2, 4, 0.05],
+    layerSeconds: [2, 0.2, 4, 0.05],
   },
   sand: {
     grainSize: [3, 2, 8, 1],
     fallSpeed: [2, 1, 8, 1],
     duneHeight: [1, 0, 2.5, 0.05],
   },
+  color: {
+    contrast: [1, 0.2, 1.5, 0.05],
+    accentStrength: [1, 0, 1, 0.05],
+    grainTexture: [0.14, 0, 0.4, 0.01],
+  },
   cursor: {
     ringSize: [10, 0, 40, 1],
   },
 } satisfies DialConfig;
-/** Layer recipe: mix between muted and primary text, or the gold accent. */
-const LAYERS: (number | 'gold')[] = [0.15, 0.4, 0.75, 0.4, 0.15, 'gold'];
+
+/**
+ * Layer recipe, bottom to top. Numbers are tones: 1 is the primary text colour, 0 the muted
+ * text colour, negative values sink toward the background. Light and dark bands alternate for
+ * contrast, with one purple and one gold band in each cycle.
+ */
+const LAYERS: (number | 'accent' | 'gold')[] = [-0.6, 0.55, 1, 'accent', -0.25, 0.85, 'gold', 0.2];
 const SHADES = 2;
 
 function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
@@ -38,7 +48,9 @@ function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
   const buffer = document.createElement('canvas');
   const bctx = buffer.getContext('2d');
   let palette = new Uint32Array(1);
-  let pourTime = 0;
+  let paletteKey = '';
+  let pourLayer = 0;
+  let layerTime = 0;
   let drain = 0;
   let parity = 0;
 
@@ -46,14 +58,24 @@ function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
 
   function buildPalette() {
     const { colors } = env;
+    const { contrast, accentStrength, grainTexture } = tune.current.color;
+    paletteKey = `${contrast}|${accentStrength}|${grainTexture}`;
+    const surface = flatten(colors.surface, colors.surface);
     const muted = flatten(colors.muted, colors.surface);
     const fg = flatten(colors.fg, colors.surface);
+    const tone = (value: number) => {
+      const t = Math.max(-1, Math.min(1, value * contrast));
+      // Never sink all the way into the background, or the band disappears.
+      return t >= 0 ? mixColor(muted, fg, t) : mixColor(muted, surface, -t * 0.6);
+    };
     palette = new Uint32Array(1 + LAYERS.length * SHADES);
     LAYERS.forEach((layer, i) => {
-      const base = layer === 'gold' ? colors.gold : mixColor(muted, fg, layer);
+      const base =
+        layer === 'accent' || layer === 'gold'
+          ? mixColor(tone(0.5), layer === 'accent' ? colors.accent : colors.gold, accentStrength)
+          : tone(layer);
       for (let s = 0; s < SHADES; s++) {
-        const shade = mixColor(base, flatten(colors.surface, colors.surface), s * 0.12);
-        palette[1 + i * SHADES + s] = pack(shade);
+        palette[1 + i * SHADES + s] = pack(mixColor(base, surface, s * grainTexture));
       }
     });
   }
@@ -61,13 +83,50 @@ function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
   const grain = (layer: number) =>
     1 + (layer % LAYERS.length) * SHADES + (Math.random() < 0.5 ? 0 : 1);
 
+  /** A layer index that is never the one passed in, so neighbours always differ. */
+  function otherLayer(previous: number) {
+    return (previous + 1 + Math.floor(Math.random() * (LAYERS.length - 1))) % LAYERS.length;
+  }
+
+  /** A fresh landscape on every load: uneven humps and folded bands of random thickness. */
   function seedDune() {
+    const phase = Math.random() * 100;
+    const humps = Array.from({ length: 3 }, () => ({
+      at: Math.random(),
+      width: 0.12 + Math.random() * 0.28,
+      height: 0.03 + Math.random() * 0.1,
+    }));
+
+    const bands: { top: number; layer: number }[] = [];
+    let depth = 0;
+    let layer = Math.floor(Math.random() * LAYERS.length);
+    while (depth < gh) {
+      depth += 3 + Math.floor(Math.random() * 9);
+      bands.push({ top: depth, layer });
+      layer = otherLayer(layer);
+    }
+
+    const heights = new Float32Array(gw);
+    let total = 0;
     for (let x = 0; x < gw; x++) {
-      const height = Math.round(
-        gh * builtDune * (0.12 + 0.08 * Math.sin((x / gw) * Math.PI) + 0.03 * Math.sin(x * 0.09)),
-      );
+      const u = x / gw;
+      let h = 0.06 + 0.012 * Math.sin(x * 0.13 + phase) + 0.006 * Math.sin(x * 0.41 + phase * 2);
+      for (const hump of humps) h += hump.height * Math.exp(-(((u - hump.at) / hump.width) ** 2));
+      heights[x] = Math.round(gh * builtDune * h);
+      total += heights[x];
+    }
+    const average = total / gw;
+
+    for (let x = 0; x < gw; x++) {
+      const height = heights[x];
+      const ripple = 3 * Math.sin((x / gw) * 9 + phase);
       for (let y = gh - height; y < gh; y++) {
-        grid[y * gw + x] = grain(Math.floor((gh - y) / 7));
+        // Bands stretch with the terrain, so they bulge up under the humps like folded rock.
+        const fromBottom = gh - y;
+        const stretched = fromBottom * (average / Math.max(1, height));
+        const d = Math.max(0, fromBottom * 0.4 + stretched * 0.6 + ripple);
+        const band = bands.find((b) => d < b.top) ?? bands[bands.length - 1];
+        grid[y * gw + x] = grain(band.layer);
       }
     }
   }
@@ -124,15 +183,26 @@ function createStrata(env: Env2D, tune: Tune<typeof DIALS>): Sketch2D {
       const { pour, sand, cursor } = tune.current;
       // Grain size and dune height reshape the whole box, so they start it over.
       if (sand.grainSize !== CELL || sand.duneHeight !== builtDune) build();
+      const { contrast, accentStrength, grainTexture } = tune.current.color;
+      if (`${contrast}|${accentStrength}|${grainTexture}` !== paletteKey) buildPalette();
       const LAYER_SECONDS = pour.layerSeconds;
 
       for (const event of env.events) {
         if (event.type === 'doubletap') drain = 1.8;
+        // Each new press starts a colour different from the last one poured.
+        if (event.type === 'down') {
+          pourLayer = otherLayer(pourLayer);
+          layerTime = 0;
+        }
       }
 
       if (pointer.down && drain <= 0) {
-        pourTime += dt;
-        const layer = Math.floor(pourTime / LAYER_SECONDS);
+        layerTime += dt;
+        if (layerTime > LAYER_SECONDS) {
+          layerTime -= LAYER_SECONDS;
+          pourLayer = (pourLayer + 1) % LAYERS.length;
+        }
+        const layer = pourLayer;
         const cx = Math.floor(pointer.x / CELL);
         const cy = Math.floor(pointer.y / CELL);
         for (let i = 0; i < pour.rate; i++) {
@@ -190,7 +260,13 @@ export default function Strata() {
         role="img"
         aria-label="A sand box: hold to pour grains that settle into layered strata; double tap to drain."
       />
-      {process.env.NODE_ENV === 'development' && tuning && <StrataDials tune={tune} />}
+      <p className={styles.label} data-side="left">
+        Click and hold
+      </p>
+      <p className={styles.label} data-side="right">
+        Double-click to clear
+      </p>
+      {tuning && <StrataDials tune={tune} />}
     </>
   );
 }

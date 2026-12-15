@@ -188,7 +188,7 @@ export default function RippleGrid() {
         role="img"
         aria-label="A grid of dots that parts around the pointer and ripples outward when pressed."
       />
-      {process.env.NODE_ENV === 'development' && tuning && <RippleGridDials tune={tune} />}
+      {tuning && <RippleGridDials tune={tune} />}
     </>
   );
 }

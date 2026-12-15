@@ -32,6 +32,13 @@ export const aiExplorations: AIExploration[] = [
     component: Strata,
   },
   {
+    id: 'embers',
+    title: 'Embers',
+    description: 'The cursor is a breeze. Press to stoke the fire and drop embers.',
+    size: 'square',
+    component: Embers,
+  },
+  {
     id: 'ripple-grid',
     title: 'Ripple Grid',
     description: 'Dots part around the cursor. Click to send a shockwave.',
@@ -45,11 +52,4 @@ export const aiExplorations: AIExploration[] = [
   //   size: 'square',
   //   component: HarpStrings,
   // },
-  {
-    id: 'embers',
-    title: 'Embers',
-    description: 'The cursor is a breeze. Press to stoke the fire and drop embers.',
-    size: 'square',
-    component: Embers,
-  },
 ];

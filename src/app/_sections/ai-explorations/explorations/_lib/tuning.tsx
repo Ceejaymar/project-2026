@@ -16,22 +16,22 @@ import {
 import styles from './tuning.module.css';
 
 /**
- * Dev-only tuning for the explorations, built on DialKit.
+ * Live tuning for the explorations, built on DialKit.
  *
  * Each exploration declares a `DIALS` config (DialKit's format) whose defaults are its
- * production values, reads them through `useTuning`, and renders a small `…Dials`
- * component that calls `useDialKit` only while its tile is selected. One panel is
- * open at a time. In production none of this renders and DialKit is never loaded.
+ * shipped values, reads them through `useTuning`, and renders a small `…Dials` component
+ * that calls `useDialKit` only while its tile is selected. Anyone can open a panel from
+ * the button on a tile; one panel is open at a time, and closing it (the panel's X or the
+ * tile button again) unmounts it. The panel UI is loaded on first open.
  */
 
 export type Tune<T extends DialConfig> = RefObject<ResolvedValues<T>>;
 
+/** In development the open panel survives reloads while you tune. */
 const STORAGE_KEY = 'ai-explorations:tuning';
+const REMEMBER = process.env.NODE_ENV === 'development';
 
-const DevDialRoot =
-  process.env.NODE_ENV === 'development'
-    ? dynamic(() => import('./dial-root'), { ssr: false })
-    : null;
+const DialPanel = dynamic(() => import('./dial-root'), { ssr: false });
 
 function defaultsOf(config: DialConfig): Record<string, unknown> {
   const values: Record<string, unknown> = {};
@@ -70,48 +70,46 @@ const TuningContext = createContext<TuningState>({ active: null, toggle: () => {
 export function TuningProvider({ children }: { children: ReactNode }) {
   const [active, setActive] = useState<string | null>(null);
 
-  // Keep the open panel across reloads while tuning.
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'development') return;
-    setActive(sessionStorage.getItem(STORAGE_KEY));
+    if (REMEMBER) setActive(sessionStorage.getItem(STORAGE_KEY));
   }, []);
 
-  function toggle(id: string) {
-    const next = active === id ? null : id;
+  function select(next: string | null) {
     setActive(next);
+    if (!REMEMBER) return;
     if (next) sessionStorage.setItem(STORAGE_KEY, next);
     else sessionStorage.removeItem(STORAGE_KEY);
   }
 
-  if (process.env.NODE_ENV !== 'development') return children;
+  function toggle(id: string) {
+    select(active === id ? null : id);
+  }
 
   return (
     <TuningContext value={{ active, toggle }}>
       {children}
-      {active && DevDialRoot && <DevDialRoot />}
+      {active && <DialPanel panelId={active} onClose={() => select(null)} />}
     </TuningContext>
   );
 }
 
-/** True while this exploration's panel is the open one. Always false in production. */
+/** True while this exploration's panel is the open one. */
 export function useTuningActive(id: string) {
-  const { active } = useContext(TuningContext);
-  return process.env.NODE_ENV === 'development' && active === id;
+  return useContext(TuningContext).active === id;
 }
 
 export function TuningToggle({ id, title }: { id: string; title: string }) {
   const { active, toggle } = useContext(TuningContext);
-  if (process.env.NODE_ENV !== 'development') return null;
-
   const on = active === id;
+
   return (
     <button
       type="button"
       className={styles.toggle}
       data-on={on}
       aria-pressed={on}
-      aria-label={`${on ? 'Close' : 'Open'} DialKit for ${title}`}
-      title={`${on ? 'Close' : 'Tune'} ${title}`}
+      aria-label={`${on ? 'Close' : 'Open'} the controls for ${title}`}
+      title={on ? 'Close controls' : `Tune ${title}`}
       onClick={() => toggle(id)}
     >
       <SlidersHorizontalIcon aria-hidden weight={on ? 'bold' : 'regular'} />

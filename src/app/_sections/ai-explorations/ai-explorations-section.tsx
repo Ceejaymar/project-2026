@@ -1,3 +1,5 @@
+import { GearSixIcon } from '@phosphor-icons/react/ssr';
+
 import { aiExplorations } from './ai-explorations-content';
 import styles from './ai-explorations-section.module.css';
 import { TuningProvider, TuningToggle } from './explorations/_lib/tuning';
@@ -17,8 +19,12 @@ export default function AIExplorationsSection() {
 
           <p className={styles.description}>
             Letting AI take on more of the building while I guide, experiment, and refine the
-            results. Exploring everything from practical, functional interactions to playful, purely
-            visual experiences.
+            results. From practical interactions to playful, purely visual experiences.{' '}
+            <strong className={styles.interactionHint}>
+              <GearSixIcon size={16} aria-hidden="true" />
+              Adjust to your liking.
+            </strong>{' '}
+            Use the settings icon in the bottom-right corner of each experiment to make it your own.
           </p>
         </header>
 

@@ -390,7 +390,7 @@ export default function LiquidLens() {
         role="img"
         aria-label="A drop of glass that follows the pointer and magnifies the type beneath it."
       />
-      {process.env.NODE_ENV === 'development' && tuning && <LiquidLensDials tune={tune} />}
+      {tuning && <LiquidLensDials tune={tune} />}
     </>
   );
 }

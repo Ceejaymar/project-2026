@@ -193,7 +193,7 @@ export default function HarpStrings() {
         role="img"
         aria-label="A row of strings that bend and vibrate when the pointer sweeps across them."
       />
-      {process.env.NODE_ENV === 'development' && tuning && <HarpStringsDials tune={tune} />}
+      {tuning && <HarpStringsDials tune={tune} />}
     </>
   );
 }

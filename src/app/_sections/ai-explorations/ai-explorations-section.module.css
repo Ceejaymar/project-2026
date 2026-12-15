@@ -22,7 +22,7 @@
   }
 
   .description {
-    max-width: 44rem;
+    max-width: 46rem;
     margin: 0;
     color: var(--color-text-muted);
     font-size: var(--text-body);
@@ -116,6 +116,20 @@
     margin: 0;
     font-size: 0.875rem;
     opacity: 0.85;
+  }
+
+  .interactionHint {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--color-gold-accent);
+    font-weight: 600;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  .interactionHint svg {
+    flex-shrink: 0;
   }
 
   /* Tablet */

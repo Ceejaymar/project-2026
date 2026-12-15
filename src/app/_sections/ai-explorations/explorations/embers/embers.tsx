@@ -208,7 +208,7 @@ export default function Embers() {
         role="img"
         aria-label="A fire drawn in text characters that leans away from the pointer and roars when pressed."
       />
-      {process.env.NODE_ENV === 'development' && tuning && <EmbersDials tune={tune} />}
+      {tuning && <EmbersDials tune={tune} />}
     </>
   );
 }
