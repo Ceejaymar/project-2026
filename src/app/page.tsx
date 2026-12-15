@@ -1,4 +1,5 @@
 import About from './_sections/about/about-section';
+import AIExplorationsSection from './_sections/ai-explorations/ai-explorations-section';
 import Contact from './_sections/contact/contact-section';
 import CraftSection from './_sections/craft/craft-section';
 import Hero from './_sections/hero/hero';
@@ -11,6 +12,7 @@ export default function Home() {
       <main id="main-content" tabIndex={-1} className={styles.main}>
         <Hero />
         <CraftSection />
+        <AIExplorationsSection />
         <Projects />
         <About />
         <Contact />
